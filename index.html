@@ -238,7 +238,8 @@ let db=emptyDb();
 try{const s=localStorage.getItem(KEY);if(s){const x=JSON.parse(s);db=Object.assign(emptyDb(),x);}}catch(e){}
 function persistLocal(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}}
 const S=()=>Object.assign({monthlyGoal:60000,optimalRate:1000,hoursPerDay:8,tasks:DEFAULT_TASKS},db.settings||{});
-const goalHours=()=>{const s=S();return s.optimalRate>0?s.monthlyGoal/s.optimalRate:0;};
+const rateFor=Y=>{const r=yearSummary(Y||new Date().getFullYear()).rate;return r>0?r:S().optimalRate;}; // reálná sazba roku, jinak optimální
+const goalHours=Y=>{const r=rateFor(Y);return r>0?S().monthlyGoal/r:0;}; // hodiny, při kterých si vydělám měsíční cíl
 const live=k=>db[k].filter(x=>!x.deleted);
 const projById=id=>db.projects.find(p=>p.id===id&&!p.deleted);
 const touch=r=>{r.updatedAt=Date.now();return r;};
@@ -793,7 +794,7 @@ function viewZaznam(){
   }
   h+='<div class="grid g3" style="margin-top:8px"><div class="card"><div class="k">Dnes</div><div class="v">'+nf(tH,1)+' <small>h</small></div></div>'
     +'<div class="card"><div class="k">Tento týden</div><div class="v">'+nf(wH,1)+' <small>h</small></div></div>'
-    +'<div class="card" style="grid-column:1/-1"><div class="k">'+MONF[now.getMonth()]+' · cíl '+nf(gH,0)+' h ('+money(S().monthlyGoal)+')</div><div class="v">'+nf(mH,1)+' <small>/ '+nf(gH,0)+' h</small></div><div class="prog"><i style="width:'+Math.min(100,gH?mH/gH*100:0)+'%"></i></div><div class="sub">'+(mH>=gH?'Cíl splněn.':'Zbývá '+nf(gH-mH,1)+' h, to je '+nf((gH-mH)/Math.max(1,workdaysLeft()),1)+' h na každý zbývající pracovní den.')+'</div></div></div>';
+    +'<div class="card" style="grid-column:1/-1"><div class="k">'+MONF[now.getMonth()]+' · na '+money(S().monthlyGoal)+' potřebuješ '+nf(gH,0)+' h při sazbě '+nf(rateFor(),0)+' Kč/h</div><div class="v">'+nf(mH,1)+' <small>/ '+nf(gH,0)+' h</small></div><div class="prog"><i style="width:'+Math.min(100,gH?mH/gH*100:0)+'%"></i></div><div class="sub">'+(mH>=gH?'Cíl splněn.':'Zbývá '+nf(gH-mH,1)+' h, to je '+nf((gH-mH)/Math.max(1,workdaysLeft()),1)+' h na každý zbývající pracovní den.')+'</div></div></div>';
   h+='<div class="actions" style="margin-top:8px"><button type="button" class="btn sm" data-act="newCost">+ Náklad / záloha</button><button type="button" class="btn sm" data-act="newInv">+ Faktura</button></div>';
   const es=live('entries').sort((a,b)=>b.date.localeCompare(a.date)||(b.start||'').localeCompare(a.start||''));
   if(!es.length){h+='<h2>Poslední záznamy</h2><div class="empty">Zatím tu nejsou žádné hodiny. Založ zakázku a spusť stopky, nebo v ⚙ připoj OneDrive a obnov data ze zálohy.</div>';return h;}
@@ -871,7 +872,7 @@ function yearSummary(Y){
   return {es,hours,ps,paidH,profit,revenue,costs,rate:paidH>0?ps.filter(x=>x.s.revenue>0).reduce((s,x)=>s+(x.s.profit||0),0)/paidH:null,months};
 }
 function monthChart(months,Y){
-  const gH=goalHours(),now=new Date(),curM=Y===now.getFullYear()?now.getMonth():(Y>now.getFullYear()?-1:12);
+  const gH=goalHours(Y),now=new Date(),curM=Y===now.getFullYear()?now.getMonth():(Y>now.getFullYear()?-1:12);
   const nz=months.filter((v,i)=>v>0&&i!==curM),avg=nz.length?nz.reduce((s,v)=>s+v,0)/nz.length:null;
   const W=340,H=170,L=26,R=6,T=14,B=20,max=Math.max(gH*1.15,...months,10),step=max>120?40:max>60?20:10;
   const y=v=>T+(H-T-B)*(1-v/max),bw=(W-L-R)/12;
@@ -881,7 +882,7 @@ function monthChart(months,Y){
     s+='<text x="'+(L+i*bw+bw/2).toFixed(1)+'" y="'+(H-6)+'" text-anchor="middle">'+MON[i]+'</text>';});
   if(gH>0)s+='<line class="goal" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(gH)+'" y2="'+y(gH)+'"/>';
   if(avg)s+='<line class="avg" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(avg)+'" y2="'+y(avg)+'"/>';
-  s+='</svg><div class="legend"><span><i></i>cíl '+nf(gH,0)+' h/měsíc</span>'+(avg?'<span><i class="a"></i>průměr '+nf(avg,1)+' h (bez rozběhnutého měsíce)</span>':'')+'</div>';
+  s+='</svg><div class="legend"><span><i></i>hranice '+money(S().monthlyGoal)+' = '+nf(gH,0)+' h při '+nf(rateFor(Y),0)+' Kč/h</span>'+(avg?'<span><i class="a"></i>průměr '+nf(avg,1)+' h (bez rozběhnutého měsíce)</span>':'')+'</div>';
   return s;
 }
 function viewPrehled(){
@@ -926,7 +927,7 @@ function settingsSheet(){
   const s=S();
   openSheet('Nastavení',
     '<div class="two"><div><label for="s_goal">Měsíční cíl (Kč)</label><input id="s_goal" inputmode="numeric" value="'+s.monthlyGoal+'"></div><div><label for="s_rate">Optimální sazba (Kč/h)</label><input id="s_rate" inputmode="numeric" value="'+s.optimalRate+'"></div></div>'
-    +'<div class="two"><div><label for="s_day">Hodin na pracovní den</label><input id="s_day" inputmode="decimal" value="'+s.hoursPerDay+'"></div><div><label>Cíl hodin za měsíc</label><input id="s_gh" disabled value="'+nf(goalHours(),1)+' h"></div></div>'
+    +'<div class="two"><div><label for="s_day">Hodin na pracovní den</label><input id="s_day" inputmode="decimal" value="'+s.hoursPerDay+'"></div><div><label>Hodin na cíl při optimální sazbě</label><input id="s_gh" disabled value="'+nf(s.optimalRate>0?s.monthlyGoal/s.optimalRate:0,1)+' h"></div></div>'
     +'<label for="s_mode">Zadávání práce ručně</label><select id="s_mode">'+[['time','Čas od–do a pauza'],['hours','Jen počet hodin'],['both','Obojí, volím u každého záznamu']].map(o=>'<option value="'+o[0]+'"'+((s.entryMode||'both')===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'
     +'<label for="s_tasks">Úkoly v rozevíracím seznamu (jeden na řádek, v tomto pořadí)</label><textarea id="s_tasks">'+esc((s.tasks||[]).join('\n'))+'</textarea><p class="sub">Starší záznamy si svůj původní úkol ponechají, i když ho ze seznamu odebereš.</p>'
     +'<h2>Firma</h2><div class="actions"><button type="button" class="btn" id="s_co">Firma, fakturace a stav účtu</button></div>'
