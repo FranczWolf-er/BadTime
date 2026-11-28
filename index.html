@@ -924,7 +924,8 @@ function settingsSheet(){
   const s=S();
   openSheet('Nastavení',
     '<div class="two"><div><label for="s_goal">Měsíční cíl (Kč)</label><input id="s_goal" inputmode="numeric" value="'+s.monthlyGoal+'"></div><div><label for="s_rate">Optimální sazba (Kč/h)</label><input id="s_rate" inputmode="numeric" value="'+s.optimalRate+'"></div></div>'
-    +'<div class="two"><div><label for="s_day">Hodin na pracovní den</label><input id="s_day" inputmode="decimal" value="'+s.hoursPerDay+'"></div><div><label>Hodin na cíl při optimální sazbě</label><input id="s_gh" disabled value="'+nf(s.optimalRate>0?s.monthlyGoal/s.optimalRate:0,1)+' h"></div></div>'
+    +'<div class="two"><div><label for="s_day">Hodin na pracovní den</label><input id="s_day" inputmode="decimal" value="'+s.hoursPerDay+'"></div><div><label>Hodin na cíl při reálné sazbě</label><input id="s_gh" disabled value="'+nf(goalHours(),1)+' h"></div></div>'
+    +'<p class="sub">Hodin na pracovní den: převod hodin na pracovní dny v Přehledu a v detailu zakázky. Hodiny na cíl: kolik hodin za měsíc potřebuješ na měsíční cíl při své reálné letošní sazbě ('+nf(rateFor(),0)+' Kč/h), stejně jako na kartě měsíce.</p>'
     +'<label for="s_mode">Zadávání práce ručně</label><select id="s_mode">'+[['time','Čas od–do a pauza'],['hours','Jen počet hodin'],['both','Obojí, volím u každého záznamu']].map(o=>'<option value="'+o[0]+'"'+((s.entryMode||'both')===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'
     +'<label for="s_tasks">Úkoly v rozevíracím seznamu (jeden na řádek, v tomto pořadí)</label><textarea id="s_tasks">'+esc((s.tasks||[]).join('\n'))+'</textarea><p class="sub">Starší záznamy si svůj původní úkol ponechají, i když ho ze seznamu odebereš.</p>'
     +'<h2>Firma</h2><div class="actions"><button type="button" class="btn" id="s_co">Firma, fakturace a stav účtu</button></div>'
@@ -932,7 +933,7 @@ function settingsSheet(){
     +backupPanel()+'<p class="sub">Verze '+APP_VER+'</p>',{
     after(){
       setSync(syncSt);
-      const upd=()=>{const g=num(val('s_goal')),r=num(val('s_rate'));$('#s_gh').value=r>0&&g>=0?nf(g/r,1)+' h':'–';};$('#s_goal').oninput=upd;$('#s_rate').oninput=upd;
+      const upd=()=>{const g=num(val('s_goal')),yr=yearSummary(new Date().getFullYear()).rate,r=yr>0?yr:num(val('s_rate'));$('#s_gh').value=r>0&&g>=0?nf(g/r,1)+' h':'–';};$('#s_goal').oninput=upd;$('#s_rate').oninput=upd;
       $('#s_imp').onclick=()=>{closeSheet();importSheet();};
       $('#s_co').onclick=()=>{closeSheet();companySheet();};
       $('#s_exp').onclick=()=>exportXlsx($('#err'));
