@@ -783,21 +783,17 @@ function viewZaznam(){
   const tH=live('entries').filter(e=>e.date===today()).reduce((s,e)=>s+entryHours(e),0);
   const tp=on?projById(t.projectId):null;
   let h='';
-  if(on){
-    h+='<div class="card timer on"><div class="k">Běží od '+pad(new Date(t.start).getHours())+':'+pad(new Date(t.start).getMinutes())+(new Date(t.start).toDateString()!==now.toDateString()?' ('+fdate(isoD(new Date(t.start)))+')':'')+'</div><div class="clock" id="clock">'+elapsedTxt()+'</div>'
-      +'<div><b>'+esc(tp?tp.name:'?')+'</b>'+(t.task?'<div class="sub">'+esc(t.task)+'</div>':'')+'</div>'
-      +'<div class="actions"><button type="button" class="btn stop" data-act="stop">Zastavit a uložit</button><button type="button" class="btn sm" data-act="cancelTimer">Zrušit</button></div></div>';
-  }else{
+  { // stopky odstraněny, zápis práce přes formulář
     const lu=lastUsed();
     h+='<div class="card timer"><div class="two"><div><label for="t_proj" style="margin-top:0">Zakázka</label><select id="t_proj">'+projectsForSelect(lu.projectId)+'</select></div><div><label for="t_task" style="margin-top:0">Úkol</label>'+taskSelect('t_task',lu.task)+'</div></div>'
-      +'<div class="actions"><button type="button" class="btn primary" data-act="start">▶ Spustit stopky</button><button type="button" class="btn" data-act="newEntry">Zapsat ručně</button></div></div>';
+      +'<div class="actions"><button type="button" class="btn primary" data-act="newEntry">+ Zapsat práci</button></div></div>';
   }
   h+='<div class="grid g3" style="margin-top:8px"><div class="card"><div class="k">Dnes</div><div class="v">'+nf(tH,1)+' <small>h</small></div></div>'
     +'<div class="card"><div class="k">Tento týden</div><div class="v">'+nf(wH,1)+' <small>h</small></div></div>'
     +'<div class="card" style="grid-column:1/-1"><div class="k">'+MONF[now.getMonth()]+' · na '+money(S().monthlyGoal)+' potřebuješ '+nf(gH,0)+' h při sazbě '+nf(rateFor(),0)+' Kč/h</div><div class="v">'+nf(mH,1)+' <small>/ '+nf(gH,0)+' h</small></div><div class="prog"><i style="width:'+Math.min(100,gH?mH/gH*100:0)+'%"></i></div><div class="sub">'+(mH>=gH?'Cíl splněn.':'Zbývá '+nf(gH-mH,1)+' h, to je '+nf((gH-mH)/Math.max(1,workdaysLeft()),1)+' h na každý zbývající pracovní den.')+'</div></div></div>';
   h+='<div class="actions" style="margin-top:8px"><button type="button" class="btn sm" data-act="newCost">+ Náklad / záloha</button><button type="button" class="btn sm" data-act="newInv">+ Faktura</button></div>';
   const es=live('entries').sort((a,b)=>b.date.localeCompare(a.date)||(b.start||'').localeCompare(a.start||''));
-  if(!es.length){h+='<h2>Poslední záznamy</h2><div class="empty">Zatím tu nejsou žádné hodiny. Založ zakázku a spusť stopky, nebo v ⚙ připoj OneDrive a obnov data ze zálohy.</div>';return h;}
+  if(!es.length){h+='<h2>Poslední záznamy</h2><div class="empty">Zatím tu nejsou žádné hodiny. Založ zakázku a zapiš první práci, nebo v ⚙ připoj OneDrive a obnov data ze zálohy.</div>';return h;}
   const from=addDays(today(),-daysShown+1);const recent=es.filter(e=>e.date>=from);
   h+='<h2>Poslední záznamy <small>'+daysShown+' dní</small></h2>';
   const show=recent.length?recent:es.slice(0,10);
