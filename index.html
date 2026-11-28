@@ -44,8 +44,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .num,.v,.hrs,td.n{font-family:var(--f-num);font-variant-numeric:tabular-nums}
 header{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;display:flex;gap:10px;align-items:center;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:var(--card);border-bottom:1px solid var(--line)}
 .brand{font-weight:700;font-size:18px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
-.brand i{display:inline-block;width:18px;height:18px;border-radius:5px;background:var(--acc);position:relative}
-.brand i::after{content:"";position:absolute;left:8px;top:3px;width:2px;height:7px;background:var(--acc-ink);border-radius:1px;box-shadow:2px 5px 0 -0px transparent}
+.brand svg{width:28px;height:28px;flex:none;display:block}
 .brand b{color:var(--acc)}
 .sp{flex:1}
 .sync{font-size:12px;color:var(--mute);white-space:nowrap}.sync.err,.sync.local{color:var(--warn)}
@@ -197,7 +196,8 @@ svg.ch .inc{fill:var(--acc)}svg.ch .exp{fill:var(--goal)}
 </style>
 
 <header>
-  <div class="brand"><i aria-hidden="true"></i><span>Bad<b>Time</b></span></div>
+  <div class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#1f45c7"/><g fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="36" cy="25" r="7" fill="#ffffff" stroke="none"/><path d="M27 21a9 9 0 0118 0z" fill="#ffb020" stroke="#ffb020" stroke-width="3"/><path d="M25 21.5h22" stroke="#ffb020" stroke-width="4"/><path d="M38 36l7 22"/><path d="M45 58l-12 21M45 58l14 20"/><path d="M40 41l14-8 8 4"/><path d="M52 52l20-34"/><path d="M58 13q14-2 25 9" stroke="#ffb020"/></g></svg>
+<span>Bad<b>Time</b></span></div>
   <span class="sp"></span>
   <span id="sync" class="sync" role="status"></span>
   <button class="iconbtn" data-act="settings" aria-label="Nastavení">⚙</button>
