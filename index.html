@@ -287,7 +287,10 @@ function taskSelect(id,cur){
     +(extra?'<option selected value="'+esc(cur)+'">'+esc(cur)+' (původní)</option>':'')+'</select>';
 }
 function taskCmp(a,b){const L=S().tasks||[],i=L.indexOf(a),j=L.indexOf(b);const x=i<0?1e3:i,y=j<0?1e3:j;return x-y||a.localeCompare(b,'cs');}
-function sourceList(){const set=new Set();live('projects').forEach(p=>{if(p.source)set.add(p.source);});return Array.from(set).sort();}
+const SRC=()=>(S().sources||[]);
+const srcByCode=c=>SRC().find(x=>x.code.toLowerCase()===String(c||'').toLowerCase());
+const srcLabel=c=>{const x=srcByCode(c);return x&&x.name?c+' · '+x.name:c;};
+function sourceList(){const set=new Set(SRC().map(x=>x.code));live('projects').forEach(p=>{if(p.source)set.add(p.source);});return Array.from(set).sort();}
 function activeProjects(){
   return live('projects').filter(p=>{const s=effStatus(p);return s==='Nezahájeno'||s==='Rozpracováno';})
     .sort((a,b)=>(b.no||0)-(a.no||0));
@@ -514,7 +517,7 @@ async function startup(){
 
 /* ---------- UI stav ---------- */
 const TABS=[['zaznam','Záznam','<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>'],['zakazky','Zakázky','<path d="M3 7h18v12H3zM8 7V4h8v3M3 12h18"/>'],['penize','Peníze','<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/>'],['prehled','Přehled','<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>']];
-let zakSub='list',tlOff=0;
+let zakSub='list',tlOff=0,repBy='src';
 let tab='zaznam',projFilter='aktivni',projQuery='',moneySub='inv',yearSel=new Date().getFullYear(),daysShown=14;
 function readHash(){const h=(location.hash||'').slice(1);if(TABS.some(t=>t[0]===h))tab=h;}
 readHash();
@@ -819,8 +822,9 @@ function viewZakazky(){
   const all=live('projects').map(p=>({p,s:projStats(p)}));
   const rows=all.filter(x=>projMatches(x.p,x.s.status,projFilter)&&(!q||(x.p.name+' '+(x.p.source||'')).toLowerCase().includes(q)))
     .sort((a,b)=>(b.p.no||0)-(a.p.no||0)||String(b.p.createdAt||'').localeCompare(String(a.p.createdAt||'')));
-  const seg='<div class="seg" role="group" aria-label="Zobrazení" style="margin-top:10px">'+[['list','Seznam'],['tl','Časová osa'],['cli','Klienti']].map(x=>'<button type="button" data-zs="'+x[0]+'" aria-pressed="'+(zakSub===x[0])+'">'+x[1]+'</button>').join('')+'</div>';
+  const seg='<div class="seg" role="group" aria-label="Zobrazení" style="margin-top:10px">'+[['list','Seznam'],['tl','Časová osa'],['cli','Klienti'],['src','Zdroje']].map(x=>'<button type="button" data-zs="'+x[0]+'" aria-pressed="'+(zakSub===x[0])+'">'+x[1]+'</button>').join('')+'</div>';
   if(zakSub==='cli')return viewKlienti(seg);
+  if(zakSub==='src')return viewZdroje(seg);
   let h='<div class="ttl"><h1>Zakázky</h1><button type="button" class="btn primary sm" data-act="newProj">+ Nová</button></div>'+seg
    +'<input class="search" id="q" type="search" placeholder="Hledat zakázku nebo zdroj" value="'+esc(projQuery)+'" aria-label="Hledat">'
    +'<div class="chips" role="group" aria-label="Filtr">'+PF.map(f=>'<button type="button" data-pf="'+f[0]+'" aria-pressed="'+(projFilter===f[0])+'">'+f[1]+' <span class="num" style="opacity:.7">'+all.filter(x=>projMatches(x.p,x.s.status,f[0])).length+'</span></button>').join('')+'</div>';
@@ -901,10 +905,12 @@ function viewPrehled(){
    +'<div class="card"><div class="k">Zakázek</div><div class="v">'+sm.ps.length+'</div><div class="sub">'+sm.ps.filter(x=>{const s=x.s.status;return s==='Rozpracováno'||s==='Nezahájeno';}).length+' rozpracovaných</div></div></div>';
   h+='<h2>Hodiny po měsících</h2><div class="card">'+monthChart(sm.months,Y)+'</div>';
   // zdroje
-  const src={};sm.ps.forEach(({p,s})=>{const k=p.source||'—';src[k]=src[k]||{h:0,z:0,ph:0,n:0};src[k].h+=s.hours;src[k].z+=s.profit||0;if(s.revenue>0)src[k].ph+=s.hours;src[k].n++;});
+  const byCli=repBy==='cli',src={};sm.ps.forEach(({p,s})=>{const k=byCli?((clientById(p.clientId)||{}).name||'—'):(p.source||'—');src[k]=src[k]||{h:0,z:0,ph:0,n:0};src[k].h+=s.hours;src[k].z+=s.profit||0;if(s.revenue>0)src[k].ph+=s.hours;src[k].n++;});
   const sk=Object.keys(src).sort((a,b)=>src[b].z-src[a].z);
-  if(sk.length)h+='<h2>Podle zdroje <small>kdo zakázku přinesl</small></h2><div class="card tbl-wrap"><table class="t"><thead><tr><th>Zdroj</th><th>Zakázek</th><th>Hodin</th><th>Zisk</th><th>Kč/h</th></tr></thead><tbody>'
-    +sk.map(k=>{const r=src[k],rate=r.ph>0?r.z/r.ph:null;return '<tr><td>'+esc(k)+'</td><td class="n">'+r.n+'</td><td class="n">'+nf(r.h,1)+'</td><td class="n">'+nf(r.z,0)+'</td><td class="n '+(rate==null?'':rate>=set.optimalRate?'good':'badc')+'">'+(rate!=null?nf(rate,0):'–')+'</td></tr>';}).join('')+'</tbody></table></div>';
+  if(sk.length)h+='<h2>Výkaz podle '+(byCli?'klienta':'zdroje')+' <small>'+(byCli?'komu fakturuješ':'kdo zakázku přinesl')+'</small></h2>'
+    +'<div class="seg" role="group" aria-label="Výkaz podle" style="margin-bottom:8px">'+[['src','Zdroj'],['cli','Klient']].map(x=>'<button type="button" data-rby="'+x[0]+'" aria-pressed="'+(repBy===x[0])+'">'+x[1]+'</button>').join('')+'</div>'
+    +'<div class="card tbl-wrap"><table class="t"><thead><tr><th>'+(byCli?'Klient':'Zdroj')+'</th><th>Zakázek</th><th>Hodin</th><th>Zisk</th><th>Kč/h</th></tr></thead><tbody>'
+    +sk.map(k=>{const r=src[k],rate=r.ph>0?r.z/r.ph:null;return '<tr><td>'+esc(byCli||k==='—'?k:srcLabel(k))+'</td><td class="n">'+r.n+'</td><td class="n">'+nf(r.h,1)+'</td><td class="n">'+nf(r.z,0)+'</td><td class="n '+(rate==null?'':rate>=set.optimalRate?'good':'badc')+'">'+(rate!=null?nf(rate,0):'–')+'</td></tr>';}).join('')+'</tbody></table></div>';
   // úkoly
   const tk={};sm.es.forEach(e=>{const k=e.task||'Bez úkolu';tk[k]=(tk[k]||0)+entryHours(e);});
   const tks=Object.keys(tk).sort(taskCmp);
@@ -1149,6 +1155,35 @@ function recForm(id,tpl){
       save('recurring',rec);
     },
     onDelete:ex?()=>{ex.deleted=true;save('recurring',ex);}:null
+  });
+}
+
+/* zdroje (kdo zakázku přinesl) */
+function viewZdroje(seg){
+  const codes=sourceList(),opt=S().optimalRate;
+  let h='<div class="ttl"><h1>Zdroje</h1><button type="button" class="btn primary sm" data-act="newSrc">+ Nový</button></div>'+seg;
+  if(!codes.length)return h+'<div class="empty" style="margin-top:10px">Zatím žádné zdroje. Přidej lidi nebo firmy, které ti zakázky přinášejí. Pak je vybereš u zakázky a v Přehledu uvidíš výkaz podle zdroje.</div>';
+  const rows=codes.map(c=>{const ps=live('projects').filter(p=>(p.source||'').toLowerCase()===c.toLowerCase());let hrs=0,z=0,ph=0;ps.forEach(p=>{const st=projStats(p);hrs+=st.hours;z+=st.profit||0;if(st.revenue>0)ph+=st.hours;});return {c,x:srcByCode(c),n:ps.length,hrs,z,rate:ph>0?z/ph:null};}).sort((a,b)=>b.z-a.z);
+  h+='<div class="list" style="margin-top:10px">'+rows.map(r=>'<button type="button" class="row" data-srcc="'+esc(r.c)+'"><div class="r1"><span>'+esc(r.c)+(r.x&&r.x.name?' <small style="color:var(--mute);font-weight:500">'+esc(r.x.name)+'</small>':'')+'</span><span class="hrs">'+(r.n?money(r.z):'')+'</span></div><div class="r2"><span>'+esc([r.n+' zakázek',r.n?nf(r.hrs,0)+' h':'',r.x&&r.x.note?r.x.note:''].filter(Boolean).join(' · '))+'</span><span class="num '+(r.rate==null?'':r.rate>=opt?'good':'badc')+'">'+(r.rate!=null?nf(r.rate,0)+' Kč/h':'')+'</span></div></button>').join('')+'</div>';
+  return h;
+}
+function sourceForm(code){
+  const ex=code?(srcByCode(code)||{code:code,name:'',note:''}):null,src=ex||{code:'',name:'',note:''};
+  const used=code?live('projects').filter(p=>(p.source||'').toLowerCase()===code.toLowerCase()):[];
+  openSheet(code?'Zdroj '+code:'Nový zdroj',
+    '<div class="two"><div><label for="z_code">Zkratka</label><input id="z_code" value="'+esc(src.code)+'" placeholder="např. MPe"></div><div><label for="z_name">Celé jméno / firma</label><input id="z_name" value="'+esc(src.name||'')+'"></div></div>'
+    +'<label for="z_note">Poznámka</label><input id="z_note" value="'+esc(src.note||'')+'" placeholder="kontakt, odkud se známe…">'
+    +(used.length?'<p class="sub">Použito u '+used.length+' zakázek. Změna zkratky se u nich přepíše. Smazat jde jen zdroj, který není u žádné zakázky.</p>':''),{
+    onSave(){
+      const c=val('z_code').trim();if(!c)return 'Zadej zkratku zdroje.';
+      if(sourceList().some(x=>x.toLowerCase()===c.toLowerCase()&&(!code||x.toLowerCase()!==code.toLowerCase())))return 'Zdroj s touto zkratkou už existuje.';
+      const list=SRC().filter(x=>!code||x.code.toLowerCase()!==code.toLowerCase());
+      list.push({code:c,name:val('z_name').trim(),note:val('z_note').trim()});
+      list.sort((a,b)=>a.code.localeCompare(b.code,'cs'));
+      save('settings',Object.assign({},db.settings,{sources:list}));
+      if(code&&c!==code)used.forEach(p=>{p.source=c;save('projects',p);});
+    },
+    onDelete:code&&!used.length?()=>{save('settings',Object.assign({},db.settings,{sources:SRC().filter(x=>x.code.toLowerCase()!==code.toLowerCase())}));}:null
   });
 }
 
@@ -1401,7 +1436,7 @@ function render(){
   setSync(syncSt);
 }
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-tab],[data-act],[data-entry],[data-proj],[data-inv],[data-cost],[data-pf],[data-ms],[data-year],[data-bill],[data-zs],[data-tl],[data-client],[data-rec],[data-rtpl],[data-flow]');if(!t)return;
+  const t=e.target.closest('[data-tab],[data-act],[data-entry],[data-proj],[data-inv],[data-cost],[data-pf],[data-ms],[data-year],[data-bill],[data-zs],[data-tl],[data-client],[data-rec],[data-rtpl],[data-flow],[data-srcc],[data-rby]');if(!t)return;
   if(t.closest('#sheet')&&!t.dataset.act)return;
   const d=t.dataset;
   if(d.tab)return go(d.tab);
@@ -1414,6 +1449,8 @@ document.addEventListener('click',e=>{
   if(d.cost)return costForm(d.cost);
   if(d.bill)return invoiceForm(null,{projectId:d.bill});
   if(d.zs){zakSub=d.zs;return render();}
+  if(d.rby){repBy=d.rby;return render();}
+  if(d.srcc!=null)return sourceForm(d.srcc);
   if(d.tl!=null){tlOff=d.tl==='0'?0:tlOff+(+d.tl);return render();}
   if(d.client)return clientForm(d.client);
   if(d.rec)return recForm(d.rec);
@@ -1430,6 +1467,7 @@ document.addEventListener('click',e=>{
     case 'newInv':return invoiceForm();
     case 'newProj':return projectForm();
     case 'newClient':return clientForm();
+    case 'newSrc':return sourceForm('');
     case 'newRec':return recForm();
     case 'company':return companySheet();
     case 'goCash':moneySub='cash';return go('penize');
