@@ -1,7 +1,7 @@
 // Service worker: aplikace běží i offline.
 // Strategie „nejdřív síť“: online se vždy načte aktuální verze, mezipaměť slouží jen bez připojení.
 // Při změně souborů zvyšte číslo verze, aby zařízení zobrazila upozornění na novou verzi.
-const CACHE = 'badtime-v9';
+const CACHE = 'badtime-v11';
 const FILES = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 const CDN = ['https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'];
 

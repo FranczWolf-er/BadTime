@@ -339,8 +339,8 @@ function mergeIn(body){ // vrací true, pokud se lokální data změnila
   return ch;
 }
 /* ---------- záloha do cloudu: OneDrive (Graph, PKCE) a Google Drive (appDataFolder) — verze pro GitHub Pages ---------- */
-const CFG=Object.assign({clientId:'',tenant:'common',googleClientId:''},window.BADTIME_CONFIG||{});
-const REDIRECT=location.origin+location.pathname.replace(/index\.html$/,'');
+const CFG=Object.assign({clientId:'',tenant:'common',googleClientId:'',redirectUri:''},window.BADTIME_CONFIG||{});
+const REDIRECT=CFG.redirectUri||location.origin+location.pathname.replace(/index\.html$/,'');
 const BFILE='badtime-backup.json';
 const CUR_KEY='badtime.cloud',PEND_KEY='badtime.auth.pending',LAST_KEY='badtime.lastBackup',FILE_KEY='badtime.lastFileBackup',WAS_KEY='badtime.cloud.was';
 let cloud=null,syncSt='local',pushT=null,pushing=false,again=false,offer=0,lastPushed='',odMsg='',loginNeeded=false,updReady=false;
@@ -360,18 +360,22 @@ const OD_FILE='https://graph.microsoft.com/v1.0/me/drive/special/approot:/'+BFIL
 const GD_SCOPE='https://www.googleapis.com/auth/drive.appdata',GD_API='https://www.googleapis.com/drive/v3/files',GD_UP='https://www.googleapis.com/upload/drive/v3/files';
 async function odTokenReq(params){
   const r=await withTimeout(fetch(OD_AUTH+'token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(params).toString()}),15000);
-  const j=await r.json();if(!r.ok||!j.access_token)throw new Error(j.error_description||j.error||'token');
+  const j=await r.json().catch(()=>({}));if(!r.ok||!j.access_token){const e=new Error(j.error_description||j.error||('token '+r.status));e.code=j.error||'';throw e;}
   const old=getTok('onedrive')||{};setTok('onedrive',{access:j.access_token,refresh:j.refresh_token||old.refresh,exp:Date.now()+(j.expires_in||3600)*1000});
 }
 const PROV={
   onedrive:{name:'OneDrive',where:'složka Apps na OneDrive, soubor '+BFILE,configured:()=>!!CFG.clientId,
     async login(){const ver=rand(32),st=rand(8);lsSet(PEND_KEY,JSON.stringify({p:'onedrive',ver:ver,st:st}));
-      location.href=OD_AUTH+'authorize?'+new URLSearchParams({client_id:CFG.clientId,response_type:'code',redirect_uri:REDIRECT,response_mode:'query',scope:OD_SCOPE,state:st,code_challenge:await s256(ver),code_challenge_method:'S256',prompt:'select_account'}).toString();},
+      // první připojení: výběr účtu; opětovné přihlášení (po vypršení) projde bez ptaní, pokud je účet u Microsoftu stále přihlášený
+      const q={client_id:CFG.clientId,response_type:'code',redirect_uri:REDIRECT,response_mode:'query',scope:OD_SCOPE,state:st,code_challenge:await s256(ver),code_challenge_method:'S256'};
+      if(lsGet(WAS_KEY)!=='onedrive')q.prompt='select_account';
+      location.href=OD_AUTH+'authorize?'+new URLSearchParams(q).toString();},
     async finish(pend,q){if(q.has('error'))throw new Error(q.get('error_description')||q.get('error'));if(!q.has('code'))return false;
       if(pend.st!==q.get('state'))throw new Error('neplatný stav');
       await odTokenReq({client_id:CFG.clientId,grant_type:'authorization_code',code:q.get('code'),redirect_uri:REDIRECT,code_verifier:pend.ver,scope:OD_SCOPE});return true;},
     async token(){const t=getTok('onedrive');if(!t)return null;if(t.exp>Date.now()+60000)return t.access;if(!t.refresh)return null;
-      try{await odTokenReq({client_id:CFG.clientId,grant_type:'refresh_token',refresh_token:t.refresh,scope:OD_SCOPE});return getTok('onedrive').access;}catch(e){lsDel(tokKey('onedrive'));return null;}},
+      try{await odTokenReq({client_id:CFG.clientId,grant_type:'refresh_token',refresh_token:t.refresh,scope:OD_SCOPE});return getTok('onedrive').access;}
+      catch(e){if(e.code){lsDel(tokKey('onedrive'));return null;}throw e;}},
     async read(){const m=await cfetch('onedrive',OD_FILE);if(m.status===404)return {data:null,etag:null};if(!m.ok)throw new Error('OneDrive '+m.status);
       const meta=await m.json(),c=await cfetch('onedrive',OD_FILE+':/content');if(!c.ok)throw new Error('OneDrive '+c.status);return {data:JSON.parse(await c.text()),etag:meta.eTag||null};},
     async write(text,etag){const h={'Content-Type':'application/json'};if(etag)h['If-Match']=etag;
